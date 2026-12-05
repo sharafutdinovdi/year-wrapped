@@ -94,3 +94,14 @@ test("a single unit is not plural: one PR, one star, one contribution, one impre
   assert.match(r.scene("E1"), />contribution</);
   assert.match(built({ ...n, product: { ...n.product, downloads: 3, list: n.product.list } }).scene("M2"), />1 star</);
 });
+
+test("T2 family line: a family that rounds to 0% is left out, one family shows no line", () => {
+  const base = numbers("numbers-large.json");
+  const tokens = base.agents.tokens;
+  const withFamilies = (families) => built({ ...base, agents: { ...base.agents, families } }).scene("T2");
+  const nearlyAll = withFamilies({ claude: 0, gpt: Math.round(tokens * 0.997), gemini: 0, other: Math.round(tokens * 0.003) });
+  assert.doesNotMatch(nearlyAll, /T2-note-1/);
+  assert.doesNotMatch(nearlyAll, /0%/);
+  const two = withFamilies({ claude: Math.round(tokens * 0.6), gpt: Math.round(tokens * 0.396), gemini: Math.round(tokens * 0.004), other: 0 });
+  assert.match(two, />Claude 60%, GPT 40%</);
+});

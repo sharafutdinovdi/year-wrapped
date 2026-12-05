@@ -93,7 +93,7 @@ async function collectCommand(values) {
     throw new UserError("Nothing to show: no card has data. Fill in linkedin or github.product in the settings, or use an account with activity in that year.");
   }
   writeFileSync(values.numbers, `${JSON.stringify(numbers, null, 1)}\n`);
-  console.log(`\nWrote ${values.numbers}: ${inVideo.length - 2} cards in the video.`);
+  console.log(`\nWrote ${values.numbers}: ${inVideo.length - 2} data cards, ${inVideo.length} scenes with cover and summary`);
   return numbers;
 }
 

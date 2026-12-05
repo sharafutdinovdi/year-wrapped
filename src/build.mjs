@@ -332,10 +332,12 @@ function sceneData(n, ids) {
   }
   if (has("T2")) {
     const models = ag.models.slice(0, 5);
-    const fams = Object.entries(ag.families ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-    const note = fams.length > 1
-      ? fams.slice(0, 2).map(([k, v]) => `${FAMILY_LABEL[k] ?? k} ${Math.round((v / ag.tokens) * 100)}%`).join(", ")
-      : null;
+    // Families whose share rounds to 0% are left out; a single family shows no line.
+    const fams = Object.entries(ag.families ?? {})
+      .map(([k, v]) => [k, Math.round((v / ag.tokens) * 100)])
+      .filter(([, pct]) => pct >= 1)
+      .sort((a, b) => b[1] - a[1]);
+    const note = fams.length > 1 ? fams.slice(0, 2).map(([k, pct]) => `${FAMILY_LABEL[k] ?? k} ${pct}%`).join(", ") : null;
     scenes.T2 = { text: { "T2-note-1": note }, figures: { "T2-fig": modelRows("T2", models, { top: 289, pitch: 164 }) } };
   }
 
