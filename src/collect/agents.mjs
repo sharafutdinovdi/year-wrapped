@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const AGENT_SOURCES = ["claude-code", "codex", "omp"];
+export const AGENT_SOURCES = ["claude-code", "codex", "opencode", "gemini"];
 
 // "claude-opus-5-5" -> "Claude Opus 5.5", "gpt-6.1-sol" -> "GPT-6.1 Sol", one rule for every name.
 export function modelName(raw) {
@@ -29,11 +29,11 @@ export function modelFamily(raw) {
   return "other";
 }
 
-function* jsonlFiles(dir) {
+function* filesUnder(dir, extensions) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
-    if (e.isDirectory()) yield* jsonlFiles(p);
-    else if (e.name.endsWith(".jsonl")) yield p;
+    if (e.isDirectory()) yield* filesUnder(p, extensions);
+    else if (extensions.some((x) => e.name.endsWith(x))) yield p;
   }
 }
 
@@ -59,7 +59,7 @@ function readClaudeCode({ home, env }, year, add) {
   const seen = new Set();
   let n = 0;
   for (const dir of dirs) {
-    for (const file of jsonlFiles(dir)) {
+    for (const file of filesUnder(dir, [".jsonl"])) {
       for (const line of readFileSync(file, "utf8").split("\n")) {
         if (!line.includes('"usage"')) continue;
         let rec;
@@ -130,27 +130,84 @@ async function readCodex({ home, env }, year, add) {
   return threads.size;
 }
 
-async function readOmp({ home }, year, add) {
-  const file = join(home, ".omp", "stats.db");
-  if (!existsSync(file)) return null;
-  const db = await openReadOnly(file);
-  try {
-    const from = Date.UTC(year, 0, 1);
-    const to = Date.UTC(year + 1, 0, 1);
-    const rows = db
-      .prepare(
-        `SELECT model, date(timestamp / 1000, 'unixepoch') AS day, SUM(total_tokens) AS tokens, COUNT(*) AS n
-         FROM messages WHERE timestamp >= ? AND timestamp < ? AND total_tokens > 0 GROUP BY model, day`,
-      )
-      .all(from, to);
-    for (const r of rows) add(r.model, r.day, r.tokens);
-    return rows.reduce((s, r) => s + r.n, 0);
-  } finally {
-    db.close();
+// OpenCode keeps one row per message in opencode.db; an assistant message carries
+// tokens { input, output, reasoning, cache: { read, write } }.
+async function readOpenCode({ home, env }, year, add) {
+  const dirs = profileDirs(env.XDG_DATA_HOME && join(env.XDG_DATA_HOME, "opencode"), join(home, ".local", "share", "opencode"))
+    .map((d) => join(d, "opencode.db"))
+    .filter(existsSync);
+  if (!dirs.length) return null;
+  const from = Date.UTC(year, 0, 1);
+  const to = Date.UTC(year + 1, 0, 1);
+  const seen = new Set();
+  for (const file of dirs) {
+    const db = await openReadOnly(file);
+    try {
+      const rows = db
+        .prepare(
+          `SELECT id, json_extract(data, '$.modelID') AS model, date(time_created / 1000, 'unixepoch') AS day,
+                  COALESCE(json_extract(data, '$.tokens.input'), 0) + COALESCE(json_extract(data, '$.tokens.output'), 0)
+                  + COALESCE(json_extract(data, '$.tokens.reasoning'), 0) + COALESCE(json_extract(data, '$.tokens.cache.read'), 0)
+                  + COALESCE(json_extract(data, '$.tokens.cache.write'), 0) AS tokens
+           FROM message
+           WHERE time_created >= ? AND time_created < ? AND json_extract(data, '$.role') = 'assistant'
+             AND json_extract(data, '$.tokens') IS NOT NULL`,
+        )
+        .all(from, to);
+      for (const r of rows) {
+        if (seen.has(r.id) || !(r.tokens > 0)) continue;
+        seen.add(r.id);
+        add(r.model, r.day, r.tokens);
+      }
+    } catch (e) {
+      if (!/no such table/.test(e.message)) throw e;
+    } finally {
+      db.close();
+    }
   }
+  return seen.size;
 }
 
-const READERS = { "claude-code": readClaudeCode, codex: readCodex, omp: readOmp };
+// Gemini CLI writes chats as ~/.gemini/tmp/<project>/chats/*.jsonl (older versions: *.json).
+// A message of type "gemini" carries tokens { input, output, cached, thoughts, tool, total };
+// input already includes cached, so cached is not added again.
+function readGemini({ home }, year, add) {
+  const root = join(home, ".gemini", "tmp");
+  if (!existsSync(root)) return null;
+  const messages = new Map();
+  const take = (m) => {
+    if (m && typeof m === "object" && m.type === "gemini" && m.id && m.tokens) messages.set(m.id, m);
+  };
+  for (const project of readdirSync(root, { withFileTypes: true })) {
+    const chats = join(root, project.name, "chats");
+    if (!project.isDirectory() || !existsSync(chats)) continue;
+    for (const file of filesUnder(chats, [".jsonl", ".json"])) {
+      const parse = (t) => {
+        try {
+          return JSON.parse(t);
+        } catch {
+          return null;
+        }
+      };
+      const text = readFileSync(file, "utf8");
+      const records = file.endsWith(".jsonl") ? text.split("\n").map(parse) : [parse(text)];
+      for (const rec of records) {
+        if (!rec) continue;
+        take(rec);
+        for (const m of rec.$set?.messages ?? rec.messages ?? []) take(m);
+      }
+    }
+  }
+  for (const m of messages.values()) {
+    if (typeof m.timestamp !== "string" || !m.timestamp.startsWith(`${year}-`)) continue;
+    const t = m.tokens;
+    const tokens = (t.input ?? 0) + (t.output ?? 0) + (t.thoughts ?? 0) + (t.tool ?? 0);
+    if (tokens > 0) add(m.model, m.timestamp.slice(0, 10), tokens);
+  }
+  return messages.size;
+}
+
+const READERS = { "claude-code": readClaudeCode, codex: readCodex, opencode: readOpenCode, gemini: readGemini };
 
 // Returns { agents, status }: agents is the block for numbers.json (null when nothing was found),
 // status maps each requested source to { found, tokens }.

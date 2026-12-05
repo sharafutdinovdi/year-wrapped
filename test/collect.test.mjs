@@ -43,12 +43,13 @@ test("Claude Code: a repeated message id is counted once, other years are droppe
 test("a source that is not on the disk is reported as not found, the rest still counts", async () => {
   const { agents, status } = await collectAgents({
     year: 2026,
-    sources: ["claude-code", "codex", "omp"],
+    sources: ["claude-code", "codex", "opencode", "gemini"],
     home: fileURLToPathSafe(fixture("home")),
     env: {},
   });
   assert.equal(status.codex.found, false);
-  assert.equal(status.omp.found, false);
+  assert.equal(status.opencode.found, false);
+  assert.equal(status.gemini.found, false);
   assert.equal(agents.tokens, 1680);
 });
 
@@ -127,4 +128,69 @@ test("Codex: two profile directories with overlapping threads are not counted tw
   });
   assert.equal(agents.tokens, 165);
   assert.equal(status.codex.found, true);
+});
+
+test("OpenCode: ids repeated across data directories are counted once, only assistant messages of the year", async (t) => {
+  let DatabaseSync;
+  try {
+    ({ DatabaseSync } = await import("node:sqlite"));
+  } catch {
+    return t.skip("node:sqlite needs Node 22.13+");
+  }
+  const root = mkdtempSync(join(tmpdir(), "yw-opencode-"));
+  const make = (dir, rows) => {
+    mkdirSync(dir, { recursive: true });
+    const db = new DatabaseSync(join(dir, "opencode.db"));
+    db.exec("CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT)");
+    const ins = db.prepare("INSERT INTO message VALUES (?, 's', ?, ?, ?)");
+    for (const [id, when, data] of rows) ins.run(id, when, when, JSON.stringify(data));
+    db.close();
+  };
+  const assistant = (model, input, output, reasoning, read, write) => ({
+    role: "assistant",
+    modelID: model,
+    tokens: { input, output, reasoning, cache: { read, write } },
+  });
+  const may = Date.UTC(2026, 4, 2);
+  make(join(root, "xdg", "opencode"), [
+    ["m1", may, assistant("big-model", 100, 10, 5, 1000, 50)],
+    ["m2", may, { role: "user", time: { created: may } }],
+    ["old", Date.UTC(2025, 11, 31), assistant("big-model", 999, 999, 999, 999, 999)],
+  ]);
+  make(join(root, "home", ".local", "share", "opencode"), [
+    ["m1", may, assistant("big-model", 100, 10, 5, 1000, 50)],
+    ["m3", may, assistant("small-model", 1, 2, 3, 4, 5)],
+  ]);
+  const { agents, status } = await collectAgents({
+    year: 2026,
+    sources: ["opencode"],
+    home: join(root, "home"),
+    env: { XDG_DATA_HOME: join(root, "xdg") },
+  });
+  assert.equal(agents.tokens, 1165 + 15);
+  assert.equal(status.opencode.found, true);
+  assert.deepEqual(agents.models.map((m) => m.name), ["Big Model", "Small Model"]);
+});
+
+test("Gemini CLI: a message seen in several records and files is counted once, cached input is not added twice", async () => {
+  const home = mkdtempSync(join(tmpdir(), "yw-gemini-"));
+  const chats = join(home, ".gemini", "tmp", "project-one", "chats");
+  mkdirSync(chats, { recursive: true });
+  const msg = (id, ts, tokens) => ({ id, timestamp: ts, type: "gemini", content: "x", model: "gemini-2.5-pro", tokens });
+  const a = msg("g1", "2026-08-04T10:00:00.000Z", { input: 1000, output: 100, cached: 700, thoughts: 50, tool: 10, total: 1160 });
+  const b = msg("g2", "2026-08-05T10:00:00.000Z", { input: 20, output: 5, cached: 0, total: 25 });
+  const old = msg("g0", "2025-08-05T10:00:00.000Z", { input: 9999, output: 1, cached: 0, total: 10000 });
+  const lines = [
+    { sessionId: "s", projectHash: "h", kind: "main" },
+    { id: "u1", timestamp: "2026-08-04T09:59:00.000Z", type: "user", content: [{ text: "hi" }] },
+    a,
+    { $set: { messages: [a, b, old] } },
+  ];
+  writeFileSync(join(chats, "session-1.jsonl"), `${lines.map((l) => JSON.stringify(l)).join("\n")}\n`);
+  writeFileSync(join(chats, "session-0.json"), JSON.stringify({ sessionId: "s", messages: [b] }));
+  const { agents, status } = await collectAgents({ year: 2026, sources: ["gemini"], home, env: {} });
+  assert.equal(agents.tokens, 1160 + 25);
+  assert.equal(status.gemini.found, true);
+  assert.equal(agents.firstDay, "2026-08-04");
+  assert.equal(agents.families.gemini, 1185);
 });

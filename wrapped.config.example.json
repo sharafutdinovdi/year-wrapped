@@ -14,6 +14,6 @@
     "topPost": { "impressions": null, "note": "" },
     "weekly": []
   },
-  "agents": { "sources": ["claude-code", "codex", "omp"] },
+  "agents": { "sources": ["claude-code", "codex", "opencode", "gemini"] },
   "music": { "file": null, "bpm": null, "start": 0 }
 }
