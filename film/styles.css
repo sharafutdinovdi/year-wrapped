@@ -1,0 +1,188 @@
+/* Shared type and figure grammar of the nine scenes. Frame 1080x1350, margins 92 px.
+   Palette: navy #081C38, blue #368EF5, cyan #3CC7D4, green #54AF63, cool white #F2F5FA, white. */
+
+.wr-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.wr-field p {
+  margin: 0;
+}
+
+/* ---- text ---- */
+.wr-kicker {
+  position: absolute;
+  left: 92px;
+  top: 92px;
+  font-family: "JetBrains Mono";
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* The baseline of the number sits at y = 760 at any size (0.111em = gap under the baseline at line-height 0.95). */
+.wr-hero {
+  position: absolute;
+  left: 92px;
+  bottom: calc(590px - 0.111em);
+  font-family: "Inter";
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wr-hero span,
+.wr-note span {
+  display: block;
+}
+.wr-caption {
+  position: absolute;
+  left: 92px;
+  top: 840px;
+  width: 896px;
+  text-wrap: balance;
+  font-family: "Inter";
+  font-weight: 700;
+  font-size: 64px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.wr-note {
+  position: absolute;
+  left: 92px;
+  bottom: 92px;
+  font-family: "JetBrains Mono";
+  font-weight: 500;
+  font-size: 36px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* ---- figures (geometry comes from build-data.mjs, colour from the scene) ---- */
+.wr-bars,
+.wr-stairs {
+  position: absolute;
+  left: 0;
+  width: 1080px;
+}
+.wr-bar,
+.wr-step {
+  position: absolute;
+  bottom: 0;
+  transform-origin: 50% 100%;
+}
+.wr-figlabel {
+  position: absolute;
+  font-family: "JetBrains Mono";
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.wr-grid {
+  position: absolute;
+}
+.wr-cell {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.wr-strip {
+  position: absolute;
+  left: 0;
+  top: 190px;
+  width: 1080px;
+  height: 180px;
+  transform-origin: 0 50%;
+}
+.wr-strip-part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.wr-strip-part.is-cache {
+  left: 0;
+}
+
+/* The field of the next scene. It closes the frame in the last 400 ms of a scene. */
+.wr-wipe {
+  position: absolute;
+  inset: 0;
+}
+
+.wr-row {
+  position: absolute;
+  left: 92px;
+  width: 896px;
+  height: 116px;
+  display: flex;
+  align-items: baseline;
+}
+.wr-rank {
+  width: 64px;
+  font-family: "JetBrains Mono";
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 58px;
+}
+.wr-name {
+  flex: 1;
+  font-family: "Inter";
+  font-weight: 700;
+  font-size: 48px;
+  line-height: 58px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.wr-value {
+  font-family: "Inter";
+  font-weight: 800;
+  font-size: 48px;
+  line-height: 58px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.wr-rowbar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 44px;
+  transform-origin: 0 50%;
+}
+
+.wr-tile {
+  position: absolute;
+  width: 440px;
+  height: 300px;
+  border-radius: 8px;
+  color: #081c38;
+}
+.wr-tile-num {
+  position: absolute;
+  left: 32px;
+  top: 28px;
+  font-family: "Inter";
+  font-weight: 800;
+  font-size: 132px;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wr-tile-label {
+  position: absolute;
+  left: 32px;
+  bottom: 28px;
+  font-family: "JetBrains Mono";
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1.35;
+  white-space: nowrap;
+}

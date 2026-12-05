@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1350" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      // Tempo grid: beat length, wipe length and scene lengths in seconds.
+      // Written by src/build.mjs from the tempo of the track, never by hand.
+      /* data:grid */ window.wrGrid = {"bpm":80,"beat":0.75,"wipe":0.4,"scenes":{"K1":3.7666,"L1":4.5,"L2":4.5,"M1":4.5,"M2":4.5,"G1":4.5,"T1":4.5,"T2":6,"E1":6}}; /* /data:grid */
+
+      // The moves the nine scenes share. Each adds tweens to the scene's own paused timeline.
+      window.wr = (() => {
+        const COUNT_AT = 0.1;
+        const COUNT_S = 0.9;
+        const GROW_S = 1.2;
+        const STEP_S = 0.12;
+        const DRIFT_PX = 20;
+        const { scenes, wipe: WIPE_S } = window.wrGrid;
+
+        // Fade in and rise 24 px, 120 ms apart in document order.
+        const enter = (tl, targets, at) =>
+          tl.fromTo(targets, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out", stagger: STEP_S }, at);
+
+        // The hero counts up from zero, zero-padded: every digit place and the comma stand
+        // still from the first frame. The value is a property with a setter, so the text
+        // follows the playhead on any seek and needs no callback.
+        const count = (tl, id) => {
+          const el = document.getElementById(`${id}-hero`);
+          const final = el.textContent;
+          const digits = final.replace(/\D/g, "");
+          const counter = {
+            n: 0,
+            get value() {
+              return this.n;
+            },
+            set value(v) {
+              this.n = v;
+              const now = String(Math.round(v)).padStart(digits.length, "0");
+              let i = 0;
+              el.textContent = final.replace(/\d/g, () => now[i++]);
+            },
+          };
+          tl.fromTo(counter, { value: 0 }, { value: Number(digits), duration: COUNT_S, ease: "power2.out" }, COUNT_AT);
+        };
+
+        // A figure grows out of nothing in 1.2 s. Its elements start up to 30 ms apart,
+        // and the starts take at most half of that time.
+        const grow = (tl, targets, from) => {
+          const els = gsap.utils.toArray(targets);
+          const step = Math.min(0.03, GROW_S / 2 / Math.max(1, els.length - 1));
+          const duration = GROW_S - step * (els.length - 1);
+          tl.fromTo(els, from, { scaleX: 1, scaleY: 1, duration, ease: "power3.out", stagger: step }, 0);
+        };
+
+        // A staircase stands up one step at a time, left to right. Each step rises from the
+        // base to its full height before the next one starts, so the figure reads as stairs
+        // at every frame. Returns the time one step takes.
+        const climb = (tl, targets) => {
+          const els = gsap.utils.toArray(targets);
+          const slot = GROW_S / els.length;
+          tl.fromTo(els, { scaleY: 0 }, { scaleY: 1, duration: slot, ease: "power2.out", stagger: slot }, 0);
+          return slot;
+        };
+
+        // Once grown, the figure drifts up 20 px at constant speed until the scene ends.
+        const drift = (tl, id, from = GROW_S) =>
+          tl.fromTo(`#${id}-fig`, { y: 0 }, { y: -DRIFT_PX, duration: scenes[id] - from, ease: "none" }, from);
+
+        // The next scene's field closes the frame over the last 400 ms and lands on the cut.
+        const wipe = (tl, id) => {
+          const el = document.getElementById(`${id}-wipe`);
+          const from = el.dataset.from === "right" ? { xPercent: 100 } : { yPercent: 100 };
+          tl.fromTo(el, from, { xPercent: 0, yPercent: 0, duration: WIPE_S, ease: "power3.inOut" }, scenes[id] - WIPE_S);
+        };
+
+        // A scene with a counted hero. The caption comes in when the count is half done,
+        // the kicker one step before it, the footnote lines after it.
+        const number = (tl, id, driftFrom) => {
+          count(tl, id);
+          enter(tl, `#${id}-kicker, #${id}-caption, #${id}-note span`, COUNT_AT + COUNT_S / 2 - STEP_S);
+          drift(tl, id, driftFrom);
+          wipe(tl, id);
+        };
+
+        return { enter, grow, climb, wipe, number };
+      })();
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1350px;
+        overflow: hidden;
+        background: #081c38;
+      }
+      #root {
+        width: 100%;
+        height: 100%;
+        /* The render compiler embeds only the font families it finds in inline styles, not in
+           styles.css. Without this line Inter is not embedded and the render shows a system serif. */
+        font-family: "Inter", "JetBrains Mono";
+      }
+    </style>
+  </head>
+  <body>
+    <!-- The scene slots, the music element and the time grid are written by src/build.mjs. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="42.7666" data-width="1080" data-height="1350">
+      <!-- data:scenes -->
+<!-- /data:scenes -->
+      <!-- data:music -->
+<!-- /data:music -->
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

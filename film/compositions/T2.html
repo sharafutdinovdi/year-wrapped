@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body>
+    <template>
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+        }
+        #T2-field { background: #f2f5fa; color: #081c38; }
+        #T2-fig .wr-rowbar { background: #368ef5; }
+      </style>
+      <div id="root" data-composition-id="T2" data-width="1080" data-height="1350">
+        <div id="T2-field" class="wr-field">
+          <!-- data:T2-fig -->
+<!-- /data:T2-fig -->
+          <p id="T2-kicker" class="wr-kicker">TOP MODELS BY TOKENS</p>
+          <p id="T2-note" class="wr-note"><span id="T2-note-1">Note</span></p>
+          <!-- data:T2-wipe -->
+<!-- /data:T2-wipe -->
+        </div>
+      </div>
+      <script>
+        {
+          const tl = gsap.timeline({ paused: true });
+          const { beat } = wrGrid;
+          wr.enter(tl, "#T2-kicker", 0);
+          // One row per beat from the second beat on; its bar grows with it. The footnote follows the fifth row.
+          const rows = gsap.utils.toArray("#T2-fig .wr-row");
+          rows.forEach((row, i) => {
+            wr.enter(tl, row, (i + 1) * beat);
+            tl.fromTo(row.querySelector(".wr-rowbar"), { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "power2.out" }, (i + 1) * beat);
+          });
+          wr.enter(tl, "#T2-note span", (rows.length + 1) * beat);
+          wr.wipe(tl, "T2");
+          window.__timelines["T2"] = tl;
+        }
+      </script>
+    </template>
+  </body>
+</html>

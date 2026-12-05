@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body>
+    <template>
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+        }
+        #E1-field { background: #081c38; color: #ffffff; }
+        #E1-hero { font-size: 200px; top: 92px; bottom: auto; }
+      </style>
+      <div id="root" data-composition-id="E1" data-width="1080" data-height="1350">
+        <div id="E1-field" class="wr-field">
+          <p id="E1-hero" class="wr-hero"><span id="E1-hero-1">Year,</span><span id="E1-hero-2">wrapped.</span></p>
+          <!-- data:E1-tiles -->
+<!-- /data:E1-tiles -->
+          <p id="E1-note" class="wr-note"><span id="E1-note-1">address</span></p>
+        </div>
+      </div>
+      <script>
+        {
+          const tl = gsap.timeline({ paused: true });
+          const { beat } = wrGrid;
+          wr.enter(tl, "#E1-hero", 0);
+          // One tile per beat from the second beat on, then the address. After that the frame holds still.
+          const tiles = gsap.utils.toArray("#E1-field .wr-tile");
+          tiles.forEach((tile, i) => wr.enter(tl, tile, (i + 1) * beat));
+          wr.enter(tl, "#E1-note span", (tiles.length + 1) * beat);
+          window.__timelines["E1"] = tl;
+        }
+      </script>
+    </template>
+  </body>
+</html>

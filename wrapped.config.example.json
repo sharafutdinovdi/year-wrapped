@@ -1,0 +1,19 @@
+{
+  "year": 2026,
+  "name": "Your Name",
+  "url": "example.com",
+  "github": {
+    "user": null,
+    "product": "owner/repo",
+    "productName": "My Product",
+    "productNote": ""
+  },
+  "linkedin": {
+    "impressions": null,
+    "peopleReached": null,
+    "topPost": { "impressions": null, "note": "" },
+    "weekly": []
+  },
+  "agents": { "sources": ["claude-code", "codex", "omp"] },
+  "music": { "file": null, "bpm": null, "start": 0 }
+}

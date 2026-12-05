@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body>
+    <template>
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+        }
+        #K1-field { background: #081c38; color: #ffffff; }
+        #K1-hero { font-size: 200px; }
+        #K1-fig div { position: absolute; top: 0; width: 100px; height: 100%; transform-origin: 50% 0; }
+      </style>
+      <div id="root" data-composition-id="K1" data-width="1080" data-height="1350">
+        <div id="K1-field" class="wr-field">
+          <!-- data:K1-fig -->
+<!-- /data:K1-fig -->
+          <p id="K1-kicker" class="wr-kicker">Name</p>
+          <p id="K1-hero" class="wr-hero"><span id="K1-hero-1">Year,</span><span id="K1-hero-2">wrapped.</span></p>
+          <p id="K1-note" class="wr-note"><span id="K1-note-1">First line.</span><span id="K1-note-2">Second line.</span></p>
+          <!-- data:K1-wipe -->
+<!-- /data:K1-wipe -->
+        </div>
+      </div>
+      <script>
+        {
+          const tl = gsap.timeline({ paused: true });
+          // The four stripes come down from the top edge, a quarter of a beat apart.
+          tl.fromTo("#K1-fig div", { scaleY: 0 }, { scaleY: 1, duration: 0.4, ease: "power3.out", stagger: wrGrid.beat / 4 }, 0);
+          // The title stands from frame 0; the kicker and the footnote lines come in around it.
+          wr.enter(tl, "#K1-kicker", 0);
+          wr.enter(tl, "#K1-note span", 0.24);
+          wr.wipe(tl, "K1");
+          window.__timelines["K1"] = tl;
+        }
+      </script>
+    </template>
+  </body>
+</html>

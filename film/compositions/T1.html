@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body>
+    <template>
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+        }
+        #T1-field { background: #081c38; color: #ffffff; }
+        #T1-hero { font-size: 420px; }
+        #T1-fig .wr-bar { background: #ffffff; }
+      </style>
+      <div id="root" data-composition-id="T1" data-width="1080" data-height="1350">
+        <div id="T1-field" class="wr-field">
+          <!-- data:T1-fig -->
+<!-- /data:T1-fig -->
+          <p id="T1-kicker" class="wr-kicker">AI agents</p>
+          <p id="T1-hero" class="wr-hero">0</p>
+          <p id="T1-caption" class="wr-caption">tokens</p>
+          <p id="T1-note" class="wr-note"><span id="T1-note-1">Note</span><span id="T1-note-2">Note</span></p>
+          <!-- data:T1-wipe -->
+<!-- /data:T1-wipe -->
+        </div>
+      </div>
+      <script>
+        {
+          const tl = gsap.timeline({ paused: true });
+          wr.grow(tl, "#T1-fig .wr-bar", { scaleY: 0 });
+          wr.enter(tl, "#T1-fig .wr-figlabel", 0.3);
+          wr.number(tl, "T1");
+          window.__timelines["T1"] = tl;
+        }
+      </script>
+    </template>
+  </body>
+</html>

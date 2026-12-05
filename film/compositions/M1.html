@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body>
+    <template>
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+        }
+        #M1-field { background: #3cc7d4; color: #081c38; }
+        #M1-hero { font-size: 420px; }
+        #M1-fig .wr-step { background: #081c38; }
+        #M1-fig .wr-figlabel.is-inside { color: #ffffff; }
+      </style>
+      <div id="root" data-composition-id="M1" data-width="1080" data-height="1350">
+        <div id="M1-field" class="wr-field">
+          <!-- data:M1-fig -->
+<!-- /data:M1-fig -->
+          <p id="M1-kicker" class="wr-kicker">PRODUCT</p>
+          <p id="M1-hero" class="wr-hero">0</p>
+          <p id="M1-caption" class="wr-caption">releases</p>
+          <p id="M1-note" class="wr-note"><span id="M1-note-1">Tags</span></p>
+          <!-- data:M1-wipe -->
+<!-- /data:M1-wipe -->
+        </div>
+      </div>
+      <script>
+        {
+          const tl = gsap.timeline({ paused: true });
+          const slot = wr.climb(tl, "#M1-fig .wr-step");
+          // Each end label appears once the steps under it stand (data-steps says how many).
+          tl.fromTo("#M1-label-first", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, Number(document.getElementById("M1-label-first").dataset.steps) * slot);
+          tl.fromTo("#M1-label-last", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, Number(document.getElementById("M1-label-last").dataset.steps) * slot);
+          wr.number(tl, "M1");
+          window.__timelines["M1"] = tl;
+        }
+      </script>
+    </template>
+  </body>
+</html>

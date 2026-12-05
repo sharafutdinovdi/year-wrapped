@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body>
+    <template>
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+        }
+        #L2-field { background: #081c38; color: #ffffff; }
+        #L2-hero { font-size: 272px; }
+        #L2-rest { background: rgba(255, 255, 255, 0.22); }
+        #L2-share { background: #368ef5; }
+      </style>
+      <div id="root" data-composition-id="L2" data-width="1080" data-height="1350">
+        <div id="L2-field" class="wr-field">
+          <!-- data:L2-fig -->
+<!-- /data:L2-fig -->
+          <p id="L2-kicker" class="wr-kicker">TOP POST</p>
+          <p id="L2-hero" class="wr-hero">0</p>
+          <p id="L2-caption" class="wr-caption">Share.</p>
+          <p id="L2-note" class="wr-note"><span id="L2-note-1">Note</span></p>
+          <!-- data:L2-wipe -->
+<!-- /data:L2-wipe -->
+        </div>
+      </div>
+      <script>
+        {
+          const tl = gsap.timeline({ paused: true });
+          // The whole year stands as a muted strip; the top post's share grows over it from the left.
+          wr.grow(tl, "#L2-share", { scaleX: 0 });
+          wr.number(tl, "L2");
+          window.__timelines["L2"] = tl;
+        }
+      </script>
+    </template>
+  </body>
+</html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+  </head>
+  <body>
+    <template>
+      <style>
+        #root {
+          position: absolute;
+          inset: 0;
+        }
+        #G1-field { background: #54af63; color: #081c38; }
+        #G1-hero { font-size: 336px; }
+        #G1-fig .wr-cell.l0 { background: rgba(8, 28, 56, 0.1); }
+        #G1-fig .wr-cell.l1 { background: rgba(8, 28, 56, 0.3); }
+        #G1-fig .wr-cell.l2 { background: rgba(8, 28, 56, 0.52); }
+        #G1-fig .wr-cell.l3 { background: rgba(8, 28, 56, 0.76); }
+        #G1-fig .wr-cell.l4 { background: #081c38; }
+      </style>
+      <div id="root" data-composition-id="G1" data-width="1080" data-height="1350">
+        <div id="G1-field" class="wr-field">
+          <!-- data:G1-fig -->
+<!-- /data:G1-fig -->
+          <p id="G1-kicker" class="wr-kicker">GITHUB</p>
+          <p id="G1-hero" class="wr-hero">0</p>
+          <p id="G1-caption" class="wr-caption">contributions this year</p>
+          <p id="G1-note" class="wr-note"><span id="G1-note-1">Note</span><span id="G1-note-2">Note</span></p>
+          <!-- data:G1-wipe -->
+<!-- /data:G1-wipe -->
+        </div>
+      </div>
+      <script>
+        {
+          const tl = gsap.timeline({ paused: true });
+          // The days fill in date order.
+          wr.grow(tl, "#G1-fig .wr-cell", { scale: 0 });
+          wr.number(tl, "G1");
+          window.__timelines["G1"] = tl;
+        }
+      </script>
+    </template>
+  </body>
+</html>

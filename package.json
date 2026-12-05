@@ -1,0 +1,15 @@
+{
+  "name": "year-wrapped",
+  "version": "0.1.0",
+  "description": "Collect your numbers for a year and render a vertical wrapped video.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Dinar Sharafutdinov",
+  "bin": { "year-wrapped": "bin/year-wrapped.mjs" },
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "node --test",
+    "collect": "node bin/year-wrapped.mjs collect",
+    "render": "node bin/year-wrapped.mjs render"
+  }
+}
