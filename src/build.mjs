@@ -31,6 +31,8 @@ const monthName = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("en-
 // Written times are cut down to 0.1 ms, never rounded up: a start written past its frame shows a frame late.
 const seconds = (s) => Math.floor(s * 1e4 + 1e-6) / 1e4;
 const onFrame = (s) => Math.round(s * FPS) / FPS;
+// "1 star", "2 stars": one rule for every caption and tile.
+const plural = (n, word) => (n === 1 ? word : `${word}s`);
 const positive = (v) => typeof v === "number" && v > 0;
 
 // One rule for every abbreviated number: under 1,000 as is; then K, M, B. 100 and above whole,
@@ -247,7 +249,7 @@ function sceneData(n, ids) {
     scenes.L1 = {
       text: {
         "L1-hero": num(li.impressions),
-        "L1-caption": `impressions in ${year}`,
+        "L1-caption": `${plural(li.impressions, "impression")} in ${year}`,
         "L1-note-1": `${day(from)} to ${day(to)}`,
         "L1-note-2": positive(li.peopleReached) ? `${num(li.peopleReached)} people reached` : null,
       },
@@ -268,14 +270,14 @@ function sceneData(n, ids) {
     };
   }
   if (has("M1")) {
-    const days = daysBetween(pr.first.date, pr.latest.date);
+    const days = Math.max(1, daysBetween(pr.first.date, pr.latest.date));
     // At most 30 steps, all of one width; the number in the frame is the real count.
     const steps = Math.min(30, pr.list.length);
     scenes.M1 = {
       text: {
         "M1-kicker": esc(pr.name.toUpperCase()),
         "M1-hero": String(pr.list.length),
-        "M1-caption": `releases in ${days > 1 ? `${days} days` : "one day"}`,
+        "M1-caption": `releases in ${days} ${plural(days, "day")}`,
         "M1-note-1": `${esc(pr.first.tag)} to ${esc(pr.latest.tag)}`,
       },
       kickerWidth: 560,
@@ -284,12 +286,12 @@ function sceneData(n, ids) {
   }
   if (has("M2")) {
     const downloads = positive(pr.downloads);
-    const notes = [downloads && positive(pr.stars) ? `${num(pr.stars)} stars` : null, pr.note ? esc(pr.note) : null].filter(Boolean);
+    const notes = [downloads && positive(pr.stars) ? `${num(pr.stars)} ${plural(pr.stars, "star")}` : null, pr.note ? esc(pr.note) : null].filter(Boolean);
     scenes.M2 = {
       text: {
         "M2-kicker": esc(pr.name.toUpperCase()),
         "M2-hero": num(downloads ? pr.downloads : pr.stars),
-        "M2-caption": downloads ? "downloads on GitHub" : "stars on GitHub",
+        "M2-caption": downloads ? `${plural(pr.downloads, "download")} on GitHub` : `${plural(pr.stars, "star")} on GitHub`,
         "M2-note-1": notes[0] ?? null,
         "M2-note-2": notes[1] ?? null,
       },
@@ -300,8 +302,8 @@ function sceneData(n, ids) {
     const up = gh.upstream;
     const text = {
       "G1-hero": num(gh.contributions),
-      "G1-caption": "contributions this year",
-      "G1-note-1": up?.merged > 0 ? `${up.merged} PRs merged upstream` : null,
+      "G1-caption": `${plural(gh.contributions, "contribution")} this year`,
+      "G1-note-1": up?.merged > 0 ? `${up.merged} ${plural(up.merged, "PR")} merged upstream` : null,
       "G1-note-2": up?.merged > 0 && up.topRepo ? `${up.topRepo.count} of them in ${esc(up.topRepo.name.split("/").pop())}` : null,
     };
     scenes.G1 = { text, figures: { "G1-fig": dayGrid("G1", (gh.weeks ?? []).flat(), { cols: 26, pitch: 29, cell: 24, bottom: 470 }) } };
@@ -339,11 +341,11 @@ function sceneData(n, ids) {
 
   // Finish: one tile per sphere, in the order LinkedIn, product, GitHub, tokens.
   const tiles = [
-    has("L1") && [formatCount(li.impressions), "impressions", "#368ef5", "#ffffff"],
+    has("L1") && [formatCount(li.impressions), plural(li.impressions, "impression"), "#368ef5", "#ffffff"],
     (has("M1") || has("M2")) &&
-      (has("M1") ? [String(pr.list.length), "releases"] : positive(pr.downloads) ? [num(pr.downloads), "downloads"] : [num(pr.stars), "stars"]).concat("#3cc7d4", "#081c38"),
-    has("G1") && [num(gh.contributions), "contributions", "#54af63", "#081c38"],
-    (has("T1") || has("T2")) && [formatCount(ag.tokens), "tokens", "#ffffff", "#081c38"],
+      (has("M1") ? [String(pr.list.length), "releases"] : positive(pr.downloads) ? [num(pr.downloads), plural(pr.downloads, "download")] : [num(pr.stars), plural(pr.stars, "star")]).concat("#3cc7d4", "#081c38"),
+    has("G1") && [num(gh.contributions), plural(gh.contributions, "contribution"), "#54af63", "#081c38"],
+    (has("T1") || has("T2")) && [formatCount(ag.tokens), plural(ag.tokens, "token"), "#ffffff", "#081c38"],
   ].filter(Boolean);
   const tileHtml = tiles
     .map(([value, label, bg, fg], i) => {

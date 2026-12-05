@@ -68,3 +68,29 @@ test("one rule for abbreviated numbers", () => {
   assert.equal(formatCount(37_552_864_136), "38B");
   assert.equal(formatCount(999_600), "1.0M");
 });
+
+test("a single unit is not plural: one PR, one star, one contribution, one impression, one day", () => {
+  const n = {
+    year: 2026,
+    name: "Solo",
+    linkedin: { impressions: 1, topPost: {}, weekly: [] },
+    github: { contributions: 1, weeks: [[1]], upstream: { merged: 1, topRepo: { name: "acme/lib", count: 1 } } },
+    product: {
+      name: "Solo Tool",
+      stars: 1,
+      downloads: 0,
+      first: { tag: "v1", date: "2026-05-01" },
+      latest: { tag: "v2", date: "2026-05-01" },
+      list: [{ tag: "v1", date: "2026-05-01", downloads: 0 }, { tag: "v2", date: "2026-05-01", downloads: 0 }],
+    },
+  };
+  const r = built(n);
+  assert.match(r.scene("L1"), />impression in 2026</);
+  assert.match(r.scene("G1"), />contribution this year</);
+  assert.match(r.scene("G1"), />1 PR merged upstream</);
+  assert.match(r.scene("M1"), />releases in 1 day</);
+  assert.match(r.scene("M2"), />star on GitHub</);
+  assert.match(r.scene("E1"), />impression</);
+  assert.match(r.scene("E1"), />contribution</);
+  assert.match(built({ ...n, product: { ...n.product, downloads: 3, list: n.product.list } }).scene("M2"), />1 star</);
+});

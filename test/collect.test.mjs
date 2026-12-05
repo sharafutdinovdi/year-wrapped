@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { collectAgents, modelFamily, modelName } from "../src/collect/agents.mjs";
 import { collectGithub } from "../src/collect/github.mjs";
@@ -77,3 +79,52 @@ test("model names come from one rule", () => {
 function fileURLToPathSafe(url) {
   return decodeURIComponent(url.pathname).replace(/\/$/, "");
 }
+
+const claudeLine = (id, ts, tokens) =>
+  JSON.stringify({ type: "assistant", timestamp: ts, message: { id, model: "claude-opus-5-5", usage: { input_tokens: tokens, output_tokens: 0 } } });
+
+test("Claude Code: two profile directories share one set of message ids", async () => {
+  const root = mkdtempSync(join(tmpdir(), "yw-claude-"));
+  const a = join(root, "profile-a", "projects", "p");
+  const b = join(root, "home", ".claude", "projects", "p");
+  mkdirSync(a, { recursive: true });
+  mkdirSync(b, { recursive: true });
+  writeFileSync(join(a, "s.jsonl"), `${claudeLine("m1", "2026-02-01T00:00:00Z", 100)}\n${claudeLine("m2", "2026-02-02T00:00:00Z", 50)}\n`);
+  writeFileSync(join(b, "s.jsonl"), `${claudeLine("m2", "2026-02-02T00:00:00Z", 50)}\n${claudeLine("m3", "2026-02-03T00:00:00Z", 7)}\n`);
+  const { agents } = await collectAgents({
+    year: 2026,
+    sources: ["claude-code"],
+    home: join(root, "home"),
+    env: { CLAUDE_CONFIG_DIR: join(root, "profile-a") },
+  });
+  assert.equal(agents.tokens, 157);
+});
+
+test("Codex: two profile directories with overlapping threads are not counted twice, the larger count wins", async (t) => {
+  let DatabaseSync;
+  try {
+    ({ DatabaseSync } = await import("node:sqlite"));
+  } catch {
+    return t.skip("node:sqlite needs Node 22.13+");
+  }
+  const root = mkdtempSync(join(tmpdir(), "yw-codex-"));
+  const make = (dir, state, rows) => {
+    mkdirSync(dir, { recursive: true });
+    const db = new DatabaseSync(join(dir, state));
+    db.exec("CREATE TABLE threads (id TEXT PRIMARY KEY, model TEXT, created_at INTEGER, tokens_used INTEGER)");
+    const ins = db.prepare("INSERT INTO threads VALUES (?, ?, ?, ?)");
+    for (const r of rows) ins.run(...r);
+    db.close();
+  };
+  const t0 = Date.UTC(2026, 4, 1) / 1000;
+  make(join(root, "profile"), "state_5.sqlite", [["t1", "gpt-6-sol", t0, 100], ["t2", "gpt-6-sol", t0, 40]]);
+  make(join(root, "home", ".codex"), "state_5.sqlite", [["t1", "gpt-6-sol", t0, 120], ["t2", "gpt-6-sol", t0, 40], ["t3", "gpt-6-sol", t0, 5]]);
+  const { agents, status } = await collectAgents({
+    year: 2026,
+    sources: ["codex"],
+    home: join(root, "home"),
+    env: { CODEX_HOME: join(root, "profile") },
+  });
+  assert.equal(agents.tokens, 165);
+  assert.equal(status.codex.found, true);
+});

@@ -1,6 +1,6 @@
 // Token counts from the local logs of coding agents. Read-only. Only numbers are kept:
 // no prompt text, session name or project folder ever leaves this file.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -37,34 +37,50 @@ function* jsonlFiles(dir) {
   }
 }
 
+// The configured directory and the default one are both read when they differ (compared by real path).
+function profileDirs(configured, fallback) {
+  const out = [];
+  const seen = new Set();
+  for (const dir of [configured, fallback]) {
+    if (!dir || !existsSync(dir)) continue;
+    const real = realpathSync(dir);
+    if (seen.has(real)) continue;
+    seen.add(real);
+    out.push(dir);
+  }
+  return out;
+}
+
 // Each reader calls add(model, day, tokens) and returns the number of records it counted,
 // or null when the source is not on this machine.
 function readClaudeCode({ home, env }, year, add) {
-  const dir = join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "projects");
-  if (!existsSync(dir)) return null;
+  const dirs = profileDirs(env.CLAUDE_CONFIG_DIR, join(home, ".claude")).map((d) => join(d, "projects")).filter(existsSync);
+  if (!dirs.length) return null;
   const seen = new Set();
   let n = 0;
-  for (const file of jsonlFiles(dir)) {
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      if (!line.includes('"usage"')) continue;
-      let rec;
-      try {
-        rec = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      const msg = rec.message;
-      const u = msg?.usage;
-      if (!u || typeof rec.timestamp !== "string" || !rec.timestamp.startsWith(`${year}-`)) continue;
-      if (!msg.model || msg.model.startsWith("<")) continue;
-      if (msg.id) {
-        if (seen.has(msg.id)) continue;
-        seen.add(msg.id);
-      }
-      const tokens = (u.input_tokens ?? 0) + (u.output_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
-      if (tokens > 0) {
-        add(msg.model, rec.timestamp.slice(0, 10), tokens);
-        n++;
+  for (const dir of dirs) {
+    for (const file of jsonlFiles(dir)) {
+      for (const line of readFileSync(file, "utf8").split("\n")) {
+        if (!line.includes('"usage"')) continue;
+        let rec;
+        try {
+          rec = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        const msg = rec.message;
+        const u = msg?.usage;
+        if (!u || typeof rec.timestamp !== "string" || !rec.timestamp.startsWith(`${year}-`)) continue;
+        if (!msg.model || msg.model.startsWith("<")) continue;
+        if (msg.id) {
+          if (seen.has(msg.id)) continue;
+          seen.add(msg.id);
+        }
+        const tokens = (u.input_tokens ?? 0) + (u.output_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+        if (tokens > 0) {
+          add(msg.model, rec.timestamp.slice(0, 10), tokens);
+          n++;
+        }
       }
     }
   }
@@ -83,28 +99,35 @@ async function openReadOnly(file) {
 }
 
 async function readCodex({ home, env }, year, add) {
-  const dir = env.CODEX_HOME || join(home, ".codex");
-  if (!existsSync(dir)) return null;
-  const states = readdirSync(dir)
-    .map((f) => f.match(/^state_(\d+)\.sqlite$/))
-    .filter(Boolean)
-    .sort((a, b) => Number(b[1]) - Number(a[1]));
-  if (!states.length) return null;
-  const db = await openReadOnly(join(dir, states[0][0]));
-  try {
-    const from = Date.UTC(year, 0, 1) / 1000;
-    const to = Date.UTC(year + 1, 0, 1) / 1000;
-    const rows = db
-      .prepare(
-        `SELECT model, date(created_at, 'unixepoch') AS day, SUM(tokens_used) AS tokens, COUNT(*) AS n
-         FROM threads WHERE created_at >= ? AND created_at < ? AND tokens_used > 0 GROUP BY model, day`,
-      )
-      .all(from, to);
-    for (const r of rows) add(r.model, r.day, r.tokens);
-    return rows.reduce((s, r) => s + r.n, 0);
-  } finally {
-    db.close();
+  const dirs = profileDirs(env.CODEX_HOME, join(home, ".codex"));
+  const from = Date.UTC(year, 0, 1) / 1000;
+  const to = Date.UTC(year + 1, 0, 1) / 1000;
+  // A thread can be in the logs of more than one profile: one entry per id, the larger count wins.
+  const threads = new Map();
+  let found = false;
+  for (const dir of dirs) {
+    const states = readdirSync(dir)
+      .map((f) => f.match(/^state_(\d+)\.sqlite$/))
+      .filter(Boolean)
+      .sort((a, b) => Number(b[1]) - Number(a[1]));
+    if (!states.length) continue;
+    found = true;
+    const db = await openReadOnly(join(dir, states[0][0]));
+    try {
+      const rows = db
+        .prepare(
+          `SELECT id, model, date(created_at, 'unixepoch') AS day, tokens_used AS tokens
+           FROM threads WHERE created_at >= ? AND created_at < ? AND tokens_used > 0`,
+        )
+        .all(from, to);
+      for (const r of rows) if (!threads.has(r.id) || threads.get(r.id).tokens < r.tokens) threads.set(r.id, r);
+    } finally {
+      db.close();
+    }
   }
+  if (!found) return null;
+  for (const r of threads.values()) add(r.model, r.day, r.tokens);
+  return threads.size;
 }
 
 async function readOmp({ home }, year, add) {
