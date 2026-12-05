@@ -1,0 +1,177 @@
+// Token counts from the local logs of coding agents. Read-only. Only numbers are kept:
+// no prompt text, session name or project folder ever leaves this file.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+export const AGENT_SOURCES = ["claude-code", "codex", "omp"];
+
+// "claude-opus-5-5" -> "Claude Opus 5.5", "gpt-6.1-sol" -> "GPT-6.1 Sol", one rule for every name.
+export function modelName(raw) {
+  const s = String(raw).toLowerCase().replace(/^.*\//, "").replace(/[:[].*$/, "").trim();
+  const parts = s.split("-").filter((t) => t && !/^\d{8}$/.test(t) && t !== "latest");
+  const words = [];
+  for (const t of parts) {
+    if (/^\d{1,2}$/.test(t) && /^\d+(\.\d+)*$/.test(words.at(-1) ?? "x")) words[words.length - 1] += `.${t}`;
+    else words.push(t);
+  }
+  const cap = (w) => (w === "gpt" ? "GPT" : w.charAt(0).toUpperCase() + w.slice(1));
+  const [head, ...rest] = words.map(cap);
+  if (head === "GPT" && /^\d/.test(rest[0] ?? "")) return [`GPT-${rest[0]}`, ...rest.slice(1)].join(" ");
+  return [head, ...rest].join(" ");
+}
+
+export function modelFamily(raw) {
+  const s = String(raw).toLowerCase();
+  if (/claude|opus|sonnet|haiku|fable/.test(s)) return "claude";
+  if (/gpt|codex|(^|\/)o\d/.test(s)) return "gpt";
+  if (/gemini/.test(s)) return "gemini";
+  return "other";
+}
+
+function* jsonlFiles(dir) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) yield* jsonlFiles(p);
+    else if (e.name.endsWith(".jsonl")) yield p;
+  }
+}
+
+// Each reader calls add(model, day, tokens) and returns the number of records it counted,
+// or null when the source is not on this machine.
+function readClaudeCode({ home, env }, year, add) {
+  const dir = join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "projects");
+  if (!existsSync(dir)) return null;
+  const seen = new Set();
+  let n = 0;
+  for (const file of jsonlFiles(dir)) {
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (!line.includes('"usage"')) continue;
+      let rec;
+      try {
+        rec = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const msg = rec.message;
+      const u = msg?.usage;
+      if (!u || typeof rec.timestamp !== "string" || !rec.timestamp.startsWith(`${year}-`)) continue;
+      if (!msg.model || msg.model.startsWith("<")) continue;
+      if (msg.id) {
+        if (seen.has(msg.id)) continue;
+        seen.add(msg.id);
+      }
+      const tokens = (u.input_tokens ?? 0) + (u.output_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+      if (tokens > 0) {
+        add(msg.model, rec.timestamp.slice(0, 10), tokens);
+        n++;
+      }
+    }
+  }
+  return n;
+}
+
+// node:sqlite is loaded only here, so everything else works without it (it needs Node 22.13+).
+async function openReadOnly(file) {
+  let DatabaseSync;
+  try {
+    ({ DatabaseSync } = await import("node:sqlite"));
+  } catch {
+    throw Object.assign(new Error("node:sqlite is not available"), { needsNewerNode: true });
+  }
+  return new DatabaseSync(file, { readOnly: true });
+}
+
+async function readCodex({ home, env }, year, add) {
+  const dir = env.CODEX_HOME || join(home, ".codex");
+  if (!existsSync(dir)) return null;
+  const states = readdirSync(dir)
+    .map((f) => f.match(/^state_(\d+)\.sqlite$/))
+    .filter(Boolean)
+    .sort((a, b) => Number(b[1]) - Number(a[1]));
+  if (!states.length) return null;
+  const db = await openReadOnly(join(dir, states[0][0]));
+  try {
+    const from = Date.UTC(year, 0, 1) / 1000;
+    const to = Date.UTC(year + 1, 0, 1) / 1000;
+    const rows = db
+      .prepare(
+        `SELECT model, date(created_at, 'unixepoch') AS day, SUM(tokens_used) AS tokens, COUNT(*) AS n
+         FROM threads WHERE created_at >= ? AND created_at < ? AND tokens_used > 0 GROUP BY model, day`,
+      )
+      .all(from, to);
+    for (const r of rows) add(r.model, r.day, r.tokens);
+    return rows.reduce((s, r) => s + r.n, 0);
+  } finally {
+    db.close();
+  }
+}
+
+async function readOmp({ home }, year, add) {
+  const file = join(home, ".omp", "stats.db");
+  if (!existsSync(file)) return null;
+  const db = await openReadOnly(file);
+  try {
+    const from = Date.UTC(year, 0, 1);
+    const to = Date.UTC(year + 1, 0, 1);
+    const rows = db
+      .prepare(
+        `SELECT model, date(timestamp / 1000, 'unixepoch') AS day, SUM(total_tokens) AS tokens, COUNT(*) AS n
+         FROM messages WHERE timestamp >= ? AND timestamp < ? AND total_tokens > 0 GROUP BY model, day`,
+      )
+      .all(from, to);
+    for (const r of rows) add(r.model, r.day, r.tokens);
+    return rows.reduce((s, r) => s + r.n, 0);
+  } finally {
+    db.close();
+  }
+}
+
+const READERS = { "claude-code": readClaudeCode, codex: readCodex, omp: readOmp };
+
+// Returns { agents, status }: agents is the block for numbers.json (null when nothing was found),
+// status maps each requested source to { found, tokens }.
+export async function collectAgents({ year, sources = AGENT_SOURCES, home = homedir(), env = process.env }) {
+  const byModel = new Map();
+  const byMonth = new Map();
+  let firstDay = null;
+  let total = 0;
+  const status = {};
+  for (const source of sources) {
+    const read = READERS[source];
+    if (!read) throw new Error(`Unknown agent source "${source}". Known: ${AGENT_SOURCES.join(", ")}.`);
+    let sourceTokens = 0;
+    const add = (model, day, tokens) => {
+      tokens = Number(tokens);
+      sourceTokens += tokens;
+      total += tokens;
+      const key = model ? modelName(model) : null;
+      const family = model ? modelFamily(model) : "other";
+      if (key) byModel.set(key, { tokens: (byModel.get(key)?.tokens ?? 0) + tokens, family });
+      else byModel.set("", { tokens: (byModel.get("")?.tokens ?? 0) + tokens, family });
+      byMonth.set(day.slice(0, 7), (byMonth.get(day.slice(0, 7)) ?? 0) + tokens);
+      if (!firstDay || day < firstDay) firstDay = day;
+    };
+    try {
+      const count = await read({ home, env }, year, add);
+      status[source] = { found: count !== null, tokens: sourceTokens };
+    } catch (e) {
+      if (!e.needsNewerNode) throw e;
+      status[source] = { found: false, tokens: 0, note: "needs Node 22.13+" };
+    }
+  }
+  if (total === 0) return { agents: null, status };
+
+  const families = { claude: 0, gpt: 0, gemini: 0, other: 0 };
+  for (const { tokens, family } of byModel.values()) families[family] += tokens;
+  const models = [...byModel]
+    .filter(([name]) => name)
+    .sort((a, b) => b[1].tokens - a[1].tokens)
+    .slice(0, 5)
+    .map(([name, { tokens }]) => ({ name, tokens }));
+  const monthly = Array.from({ length: 12 }, (_, i) => {
+    const month = `${year}-${String(i + 1).padStart(2, "0")}`;
+    return { month, tokens: byMonth.get(month) ?? 0 };
+  });
+  return { agents: { tokens: total, firstDay, monthly, models, families }, status };
+}
