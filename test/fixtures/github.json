@@ -1,0 +1,195 @@
+{
+ "user": {
+  "login": "demouser"
+ },
+ "graphql": {
+  "data": {
+   "user": {
+    "organizations": {
+     "nodes": [
+      {
+       "login": "demo-org"
+      }
+     ]
+    },
+    "contributionsCollection": {
+     "restrictedContributionsCount": 7,
+     "contributionCalendar": {
+      "totalContributions": 21,
+      "weeks": [
+       {
+        "contributionDays": [
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 3
+         }
+        ]
+       },
+       {
+        "contributionDays": [
+         {
+          "date": "2026-01-01",
+          "contributionCount": 1
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 2
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 4
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 5
+         }
+        ]
+       },
+       {
+        "contributionDays": [
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 6
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         },
+         {
+          "date": "2026-01-01",
+          "contributionCount": 0
+         }
+        ]
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "search": [
+  {
+   "repository_url": "https://api.github.com/repos/acme/public-lib"
+  },
+  {
+   "repository_url": "https://api.github.com/repos/acme/public-lib"
+  },
+  {
+   "repository_url": "https://api.github.com/repos/other/tool"
+  },
+  {
+   "repository_url": "https://api.github.com/repos/octocat/private-repo"
+  },
+  {
+   "repository_url": "https://api.github.com/repos/octocat/private-repo"
+  },
+  {
+   "repository_url": "https://api.github.com/repos/octocat/private-repo"
+  },
+  {
+   "repository_url": "https://api.github.com/repos/demouser/own-tool"
+  },
+  {
+   "repository_url": "https://api.github.com/repos/demo-org/team-repo"
+  }
+ ],
+ "repos": {
+  "acme/public-lib": {
+   "private": false,
+   "stargazers_count": 5
+  },
+  "other/tool": {
+   "private": false,
+   "stargazers_count": 1
+  },
+  "octocat/private-repo": {
+   "private": true,
+   "stargazers_count": 0
+  },
+  "demouser/own-tool": {
+   "private": false,
+   "stargazers_count": 12
+  },
+  "demouser/tool": {
+   "private": false,
+   "stargazers_count": 7
+  }
+ },
+ "releases": [
+  {
+   "tag_name": "v1.1.0",
+   "draft": false,
+   "published_at": "2026-05-01T10:00:00Z",
+   "assets": [
+    {
+     "download_count": 10
+    },
+    {
+     "download_count": 5
+    }
+   ]
+  },
+  {
+   "tag_name": "v1.0.0",
+   "draft": false,
+   "published_at": "2026-02-01T10:00:00Z",
+   "assets": [
+    {
+     "download_count": 20
+    }
+   ]
+  },
+  {
+   "tag_name": "v0.9.0",
+   "draft": false,
+   "published_at": "2025-11-01T10:00:00Z",
+   "assets": [
+    {
+     "download_count": 99
+    }
+   ]
+  },
+  {
+   "tag_name": "v1.2.0-draft",
+   "draft": true,
+   "published_at": null,
+   "assets": []
+  }
+ ]
+}
